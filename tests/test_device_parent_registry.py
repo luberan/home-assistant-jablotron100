@@ -14,6 +14,12 @@ pytestmark = pytest.mark.skipif(
 )
 
 
+def device_info(entity):
+	"""Return the entity's device info as a dict: a dataclass since Home Assistant 2026.12, a dict before."""
+	info = entity.device_info
+	return info.as_dict() if hasattr(info, "as_dict") else dict(info)
+
+
 @pytest.mark.parametrize("shared_identifier", [False, True])
 def test_setup_registers_parent_before_platforms_and_scopes_lookup(tmp_path, shared_identifier):
 	from homeassistant import loader
@@ -62,14 +68,14 @@ def test_setup_registers_parent_before_platforms_and_scopes_lookup(tmp_path, sha
 					"device_1_state",
 				)
 				entity = JablotronEntity(instance, control)
-				assert entity.device_info["via_device_id"] == parent.id
-				assert "via_device" not in entity.device_info
-				assert entity.device_info["identifiers"] == {(DOMAIN, "device_1")}
-				peripheral = registry.async_get_or_create(config_entry_id=entry.entry_id, **entity.device_info)
+				assert device_info(entity)["via_device_id"] == parent.id
+				assert "via_device" not in device_info(entity)
+				assert device_info(entity)["identifiers"] == {(DOMAIN, "device_1")}
+				peripheral = registry.async_get_or_create(config_entry_id=entry.entry_id, **device_info(entity))
 				assert peripheral.via_device_id == parent.id
 				peripherals.append(peripheral)
 				central_entity = JablotronEntity(instance, JablotronControl(central_unit, None, "central_problem"))
-				assert "via_device_id" not in central_entity.device_info
+				assert "via_device_id" not in device_info(central_entity)
 
 			with (
 				patch.object(Jablotron, "initialize", initialize),
